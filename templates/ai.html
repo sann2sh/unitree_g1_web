@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AI Session — G1 Control Interface</title>
+  <meta name="description" content="AI Session control for Unitree G1." />
+  <meta name="theme-color" content="#111827" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .page-content {
+      padding: 0 !important;
+      display: flex;
+      flex-direction: column;
+    }
+    .btn {
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        padding: 8px 16px;
+        color: white;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+    .btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    .btn:active:not(:disabled) {
+        transform: translateY(0);
+    }
+    .btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+    .btn-primary { background: linear-gradient(135deg, #3B82F6, #2563EB); }
+    .btn-success { background: linear-gradient(135deg, #10B981, #059669); }
+    .btn-danger { background: linear-gradient(135deg, #EF4444, #DC2626); }
+    
+    .setup-screen {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        flex-grow: 1;
+        background: #1F2937;
+        padding: 40px;
+    }
+    .setup-card {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+        align-items: center;
+        background: #374151;
+        padding: 40px;
+        border-radius: 12px;
+        box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        min-width: 400px;
+    }
+    .setup-label {
+        color: #D1D5DB;
+        font-size: 15px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        font-weight: 500;
+        width: 100%;
+    }
+    select {
+        background: #1F2937;
+        color: white;
+        border: 1px solid #4B5563;
+        padding: 12px;
+        border-radius: 6px;
+        font-size: 16px;
+        width: 100%;
+    }
+    .status-badge {
+        padding: 8px 16px;
+        border-radius: 999px;
+        font-size: 14px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .status-stopped { background: #374151; color: #9CA3AF; }
+    .status-running { background: rgba(16, 185, 129, 0.2); color: #10B981; border: 1px solid #10B981; }
+    
+    .pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: currentColor;
+    }
+    .status-running .pulse-dot {
+        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: .3; }
+    }
+  </style>
+</head>
+<body data-init-state="{{ initial_state }}">
+<div class="app-wrapper">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-title">G1 Control</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-group-label">Main</div>
+      <a href="/" class="nav-item">
+        <span class="nav-icon">📊</span>
+        Dashboard
+      </a>
+      <a href="/video" class="nav-item">
+        <span class="nav-icon">🎥</span>
+        Video Player
+      </a>
+      <a href="/terminal" class="nav-item">
+        <span class="nav-icon">⌨️</span>
+        Terminal
+      </a>
+      <a href="/ai" class="nav-item active">
+        <span class="nav-icon">🤖</span>
+        AI Session
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <form method="POST" action="/auth/logout" style="margin:0;">
+        <button type="submit" class="nav-logout">
+          <span class="nav-icon">🚪</span>
+          Sign Out
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main-wrapper">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle Menu">☰</button>
+        <div class="page-title">AI Session</div>
+      </div>
+    </header>
+
+    <main class="page-content" id="page-content">
+      <div class="setup-screen">
+        <h2 style="color:white; font-size:28px; margin-bottom:8px; font-weight:700;">AI Interactive Session</h2>
+        <p style="color:#9CA3AF; margin-bottom:32px;">Start a Gemini Live voice session with the G1 robot.</p>
+        
+        <div class="setup-card">
+            <div id="ai-status" class="status-badge status-stopped">
+                <div class="pulse-dot"></div>
+                <span id="ai-status-text">Stopped</span>
+            </div>
+
+            <label class="setup-label">
+                Select Personality Profile
+                <select id="profile-select">
+                    {% for profile in profiles %}
+                        <option value="{{ profile }}">{{ profile }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            
+            <div style="display:flex; gap:16px; width: 100%; margin-top: 16px;">
+                <button id="btn-start" class="btn btn-success" style="flex:1; font-size:16px; padding:14px;">▶ Start Session</button>
+                <button id="btn-stop" class="btn btn-danger" style="flex:1; font-size:16px; padding:14px;" disabled>⏹ Stop</button>
+            </div>
+            
+            <div id="log-message" style="color:#9CA3AF; font-size:13px; text-align:center; height:20px; margin-top:8px;"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const mobileBtn = document.getElementById('mobile-menu-btn');
+    const sidebar = document.getElementById('sidebar');
+    if (mobileBtn && sidebar) {
+      mobileBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+    }
+  });
+
+  const btnStart = document.getElementById('btn-start');
+  const btnStop = document.getElementById('btn-stop');
+  const profileSelect = document.getElementById('profile-select');
+  const statusBadge = document.getElementById('ai-status');
+  const statusText = document.getElementById('ai-status-text');
+  const logMessage = document.getElementById('log-message');
+
+  function updateStatusUI(isRunning) {
+      if (isRunning) {
+          statusBadge.className = 'status-badge status-running';
+          statusText.textContent = 'Running';
+          btnStart.disabled = true;
+          btnStop.disabled = false;
+          profileSelect.disabled = true;
+      } else {
+          statusBadge.className = 'status-badge status-stopped';
+          statusText.textContent = 'Stopped';
+          btnStart.disabled = false;
+          btnStop.disabled = true;
+          profileSelect.disabled = false;
+      }
+  }
+
+  async function checkStatus() {
+      try {
+          let res = await fetch('/api/ai/status');
+          let data = await res.json();
+          updateStatusUI(data.running);
+      } catch (e) {
+          console.error("Failed to check status", e);
+      }
+  }
+
+  btnStart.addEventListener('click', async () => {
+      btnStart.disabled = true;
+      logMessage.textContent = "Starting...";
+      try {
+          let res = await fetch('/api/ai/start', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ profile: profileSelect.value })
+          });
+          let data = await res.json();
+          if (data.error) {
+              logMessage.textContent = "Error: " + data.error;
+              logMessage.style.color = "#EF4444";
+          } else {
+              logMessage.textContent = "Started successfully.";
+              logMessage.style.color = "#10B981";
+          }
+      } catch (e) {
+          logMessage.textContent = "API Error: " + e.message;
+          logMessage.style.color = "#EF4444";
+      }
+      checkStatus();
+  });
+
+  btnStop.addEventListener('click', async () => {
+      btnStop.disabled = true;
+      logMessage.textContent = "Stopping...";
+      try {
+          let res = await fetch('/api/ai/stop', { method: 'POST' });
+          let data = await res.json();
+          if (data.error) {
+              logMessage.textContent = "Error: " + data.error;
+              logMessage.style.color = "#EF4444";
+          } else {
+              logMessage.textContent = "Stopped successfully.";
+              logMessage.style.color = "#9CA3AF";
+          }
+      } catch (e) {
+          logMessage.textContent = "API Error: " + e.message;
+          logMessage.style.color = "#EF4444";
+      }
+      checkStatus();
+  });
+
+  // Check status on load and periodically
+  checkStatus();
+  setInterval(checkStatus, 2000);
+</script>
+</body>
+</html>

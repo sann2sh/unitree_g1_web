@@ -38,6 +38,7 @@
         <span class="nav-icon">⌨️</span>
         Terminal
       </a>
+
     </nav>
     <div class="sidebar-footer">
       <form method="POST" action="/auth/logout" style="margin:0;">
@@ -124,9 +125,6 @@
             </div>
 
             <div class="action-grid">
-              <button class="btn action-btn" id="btn-stand">Stand</button>
-              <button class="btn action-btn" id="btn-sit">Sit</button>
-              <button class="btn action-btn" id="btn-balance">Balance Stand</button>
               <button class="btn action-btn" id="btn-clap">Clap</button>
               <button class="btn action-btn" id="btn-high-five">High Five</button>
               <button class="btn action-btn" id="btn-heart">Heart</button>
@@ -135,6 +133,35 @@
               <button class="btn action-btn" id="btn-reject">Reject</button>
               <button class="btn action-btn" id="btn-hands-up">Hands Up</button>
               <button class="btn action-btn" id="btn-stop" style="color:var(--estop-primary);">Stop Action</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">AI Interactive Session</span>
+              <span class="card-icon">🤖</span>
+            </div>
+            
+            <div style="display:flex; flex-direction:column; gap: 16px; margin-top: 16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div id="ai-status" class="status-badge status-stopped" style="padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; background: #374151; color: #9CA3AF;">
+                        <div class="pulse-dot" style="width: 6px; height: 6px; border-radius: 50%; background-color: currentColor;"></div>
+                        <span id="ai-status-text">Stopped</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap: 8px;">
+                        <span style="color:#9CA3AF; font-size: 13px;">Profile:</span>
+                        <select id="profile-select" style="background:#1F2937; color:white; border:1px solid #4B5563; padding:6px 12px; border-radius:6px; font-size:13px;">
+                            {% for profile in profiles %}
+                                <option value="{{ profile }}">{{ profile }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <div style="display:flex; gap:12px;">
+                    <button id="btn-ai-start" class="btn btn-success" style="flex:1;">▶ Start Session</button>
+                    <button id="btn-ai-stop" class="btn btn-danger" style="flex:1;" disabled>⏹ Stop</button>
+                </div>
             </div>
           </div>
 
@@ -216,7 +243,7 @@
 <!-- ================================================================
      SCRIPTS
      ================================================================ -->
-<script type="module" src="/static/js/app.js"></script>
+<script type="module" src="/static/js/app.js?v=2"></script>
 
 <script>
   // Mobile sidebar toggle
@@ -240,6 +267,84 @@
       });
     }
   });
+</script>
+
+<style>
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .3; }
+}
+</style>
+<script>
+  // AI Session logic
+  const btnAiStart = document.getElementById('btn-ai-start');
+  const btnAiStop = document.getElementById('btn-ai-stop');
+  const profileSelect = document.getElementById('profile-select');
+  const aiStatusBadge = document.getElementById('ai-status');
+  const aiStatusText = document.getElementById('ai-status-text');
+
+  function updateAiUI(isRunning) {
+      if (isRunning) {
+          aiStatusBadge.style.background = 'rgba(16, 185, 129, 0.2)';
+          aiStatusBadge.style.color = '#10B981';
+          aiStatusBadge.style.border = '1px solid #10B981';
+          aiStatusText.textContent = 'Running';
+          btnAiStart.disabled = true;
+          btnAiStop.disabled = false;
+          profileSelect.disabled = true;
+          aiStatusBadge.querySelector('.pulse-dot').style.animation = 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite';
+      } else {
+          aiStatusBadge.style.background = '#374151';
+          aiStatusBadge.style.color = '#9CA3AF';
+          aiStatusBadge.style.border = 'none';
+          aiStatusText.textContent = 'Stopped';
+          btnAiStart.disabled = false;
+          btnAiStop.disabled = true;
+          profileSelect.disabled = false;
+          aiStatusBadge.querySelector('.pulse-dot').style.animation = 'none';
+      }
+  }
+
+  async function checkAiStatus() {
+      if(!aiStatusBadge) return;
+      try {
+          let res = await fetch('/api/ai/status');
+          let data = await res.json();
+          updateAiUI(data.running);
+      } catch (e) {
+          console.error("Failed to check status", e);
+      }
+  }
+
+  if (btnAiStart) {
+      btnAiStart.addEventListener('click', async () => {
+          btnAiStart.disabled = true;
+          try {
+              let res = await fetch('/api/ai/start', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ profile: profileSelect.value })
+              });
+              await res.json();
+          } catch (e) {
+              console.error(e);
+          }
+          checkAiStatus();
+      });
+
+      btnAiStop.addEventListener('click', async () => {
+          btnAiStop.disabled = true;
+          try {
+              await fetch('/api/ai/stop', { method: 'POST' });
+          } catch (e) {
+              console.error(e);
+          }
+          checkAiStatus();
+      });
+
+      checkAiStatus();
+      setInterval(checkAiStatus, 5000);
+  }
 </script>
 
 </body>

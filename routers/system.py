@@ -18,6 +18,13 @@ router = APIRouter()
 @router.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     """Serve the main dashboard UI."""
+    profiles_dir = "/home/unitree/g1/g1_speech/speech/profiles"
+    try:
+        profiles = [d for d in os.listdir(profiles_dir) if os.path.isdir(os.path.join(profiles_dir, d))]
+    except Exception as e:
+        log.error(f"Failed to list profiles: {e}")
+        profiles = ["default"]
+
     return templates.TemplateResponse(
         request=request,
         name="index.html",
@@ -25,6 +32,7 @@ async def root(request: Request):
             "request": request,
             "initial_state": get_iface().value,
             "sdk_mode": robot._sdk_mode,
+            "profiles": sorted(profiles),
         },
     )
 

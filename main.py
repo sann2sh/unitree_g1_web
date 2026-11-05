@@ -12,7 +12,7 @@ from core.config import NETWORK_INTERFACE, SERVER_PORT, SSL_CERTFILE, SSL_KEYFIL
 from core.state import robot
 from auth import purge_expired_sessions, purge_stale_login_attempts, credentials_configured, is_authenticated
 
-from routers import auth, system, commands, websocket, terminal, video
+from routers import auth, system, commands, websocket, terminal, video, ai
 
 logging.basicConfig(
     level=logging.INFO,
@@ -130,6 +130,7 @@ app.include_router(commands.router)
 app.include_router(websocket.router)
 app.include_router(terminal.router)
 app.include_router(video.router)
+app.include_router(ai.router)
 
 if __name__ == "__main__":
     ssl_kwargs = {}

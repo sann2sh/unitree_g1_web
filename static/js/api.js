@@ -120,6 +120,9 @@ function onWsMessage(event) {
       console.warn(`Command rejected: ${msg.reason}`);
       logTerminal(`Command rejected: ${msg.reason}`, 'err');
       break;
+    case 'terminal_log':
+      logTerminal(msg.msg, msg.level || 'info');
+      break;
   }
 }
 
