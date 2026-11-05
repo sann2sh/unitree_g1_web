@@ -304,13 +304,19 @@ class RobotManager:
 
 
     async def cmd_stop_move(self) -> dict:
-        """Stop all translational movement – zero velocity."""
+        """Stop all translational movement and release arms."""
         try:
             if self._sdk_mode == "sdk" and self._sport_client:
                 await self._loop.run_in_executor(
                     None, self._sport_client.StopMove
                 )
-            log.info("CMD: StopMove")
+            if self._sdk_mode == "sdk" and hasattr(self, '_arm_client') and self._arm_client:
+                release_id = action_map.get("release arm")
+                if release_id is not None:
+                    await self._loop.run_in_executor(
+                        None, lambda: self._arm_client.ExecuteAction(release_id)
+                    )
+            log.info("CMD: StopMove + release arms")
             return {"ok": True, "cmd": "stop_move"}
         except Exception as exc:
             log.error("cmd_stop_move error: %s – triggering safe stand.", exc)
@@ -331,18 +337,33 @@ class RobotManager:
             await self._safe_stand()
             return {"ok": False, "error": str(exc)}
 
+    # Actions that require a delay + "release arm" to complete properly
+    _ACTIONS_NEEDING_RELEASE = frozenset({
+        "shake hand", "high five", "hug", "heart", "right heart",
+        "hands up", "x-ray", "right hand up", "reject",
+    })
+
     async def cmd_arm_action(self, action_name: str) -> dict:
-        """Execute a predefined G1 arm action."""
+        """Execute a predefined G1 arm action with proper SDK sequence."""
         try:
             if self._sdk_mode == "sdk" and hasattr(self, '_arm_client') and self._arm_client:
                 action_id = action_map.get(action_name)
-                if action_id is not None:
-                    await self._loop.run_in_executor(
-                        None, lambda: self._arm_client.ExecuteAction(action_id)
-                    )
-                else:
+                if action_id is None:
                     log.warning("Unknown arm action: %s", action_name)
                     return {"ok": False, "error": f"Unknown action: {action_name}"}
+
+                await self._loop.run_in_executor(
+                    None, lambda: self._arm_client.ExecuteAction(action_id)
+                )
+
+                if action_name in self._ACTIONS_NEEDING_RELEASE:
+                    await asyncio.sleep(2)
+                    release_id = action_map.get("release arm")
+                    if release_id is not None:
+                        await self._loop.run_in_executor(
+                            None, lambda: self._arm_client.ExecuteAction(release_id)
+                        )
+
             log.info("CMD: Arm Action = %s", action_name)
             return {"ok": True, "cmd": "arm_action", "action": action_name}
         except Exception as exc:

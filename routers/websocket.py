@@ -40,10 +40,11 @@ async def websocket_endpoint(ws: WebSocket):
 
     async def heartbeat_monitor():
         nonlocal missed_pings, last_ping_time
+        await asyncio.sleep(HEARTBEAT_INTERVAL_S * 3)
         while True:
             await asyncio.sleep(HEARTBEAT_INTERVAL_S)
             elapsed = time.monotonic() - last_ping_time
-            if elapsed > HEARTBEAT_INTERVAL_S * 1.5:
+            if elapsed > HEARTBEAT_INTERVAL_S * 3:
                 missed_pings += 1
                 log.warning(
                     "Heartbeat miss #%d (%.1f s since last ping).",
@@ -95,8 +96,10 @@ async def websocket_endpoint(ws: WebSocket):
                 await broadcast({"type": "estop", "active": True, "message": "E-STOP ACTIVE"})
 
             elif msg_type == "arm":
+                log.info("ARM request received. estop=%s", get_estop())
                 if not get_estop():
                     set_iface(InterfaceState.ARMED)
+                    log.info("Interface set to ARMED.")
                     await broadcast({"type": "state_change", "state": "ARMED", "reason": "user_ws"})
 
             elif msg_type == "lock":
@@ -141,11 +144,12 @@ async def _dispatch_ws_cmd(ws: WebSocket, cmd: str, msg: dict) -> None:
             result = await robot.cmd_stop_move()
         elif cmd == "sit": result = await robot.cmd_sit()
         elif cmd == "balance_stand": result = await robot.cmd_balance_stand()
-
-        elif cmd == "hello": result = await robot.cmd_hello()
-        elif cmd == "wave": result = await robot.cmd_wave_hand(str(msg.get("hand", "right")))
-        elif cmd == "dance": result = await robot.cmd_dance()
-        elif cmd == "jump": result = await robot.cmd_jump()
+        elif cmd == "arm_action":
+            action_name = msg.get("action", "")
+            if action_name:
+                result = await robot.cmd_arm_action(action_name)
+            else:
+                result = {"ok": False, "error": "missing action name"}
     except Exception as exc:
         log.error("WS command dispatch error: %s", exc)
         result = {"ok": False, "error": str(exc)}
