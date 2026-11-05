@@ -106,13 +106,12 @@ hdr "Step 4: Wi-Fi hotspot on ${WLAN_IFACE} (Autostart)"
 
 if nmcli con show "G1-Hotspot" &>/dev/null 2>&1; then
   ok "Hotspot profile 'G1-Hotspot' already exists."
-  info "Ensuring it is set to autoconnect on boot…"
-  nmcli con modify "G1-Hotspot" connection.autoconnect yes connection.autoconnect-priority 100 2>/dev/null || true
-  nmcli con up "G1-Hotspot" 2>/dev/null || warn "Could not bring hotspot up right now (may need reconnect)."
+  info "Ensuring it does not autoconnect on boot…"
+  nmcli con modify "G1-Hotspot" connection.autoconnect no 2>/dev/null || true
 else
   info "Creating Wi-Fi hotspot…"
   nmcli con add type wifi ifname "$WLAN_IFACE" con-name "G1-Hotspot" \
-    autoconnect yes connection.autoconnect-priority 100 \
+    autoconnect no \
     ssid "$HOTSPOT_SSID" \
     802-11-wireless.mode ap \
     802-11-wireless.band bg \
@@ -121,8 +120,7 @@ else
     wifi-sec.key-mgmt wpa-psk \
     wifi-sec.psk "$HOTSPOT_PASSWORD" 2>/dev/null
 
-  nmcli con up "G1-Hotspot" 2>/dev/null || warn "Could not activate hotspot immediately."
-  ok "Hotspot created and set to autostart."
+  ok "Hotspot created (will not autostart)."
 fi
 
 # ── Step 5: Install systemd service ────────────────────────────────────────────
@@ -150,7 +148,7 @@ fi
 # ── Done ────────────────────────────────────────────────────────────────────────
 hdr "Installation complete"
 echo ""
-echo -e "  ${GRN}Hotspot is active! Connect your device to the robot's Wi-Fi:${NC}"
+echo -e "  ${GRN}Hotspot profile created! You can start it using \`sudo bash hotspot.sh start\`${NC}"
 echo -e "    SSID    : ${YLW}${HOTSPOT_SSID}${NC}"
 echo -e "    Password: ${YLW}${HOTSPOT_PASSWORD}${NC}"
 echo ""
@@ -163,6 +161,7 @@ echo "    sudo systemctl status  g1-web      # service state"
 echo "    sudo journalctl -u g1-web -f       # live logs"
 echo "    sudo systemctl restart g1-web      # restart after code changes"
 echo "    python3 set_password.py            # change login credentials"
+echo "    sudo bash hotspot.sh start         # enable hotspot"
 echo "    sudo bash hotspot.sh stop          # disable hotspot"
 echo "    sudo bash uninstall.sh             # remove everything"
 echo ""

@@ -27,8 +27,7 @@ nmcli con delete "G1-Hotspot" 2>/dev/null || true
 
 info "Creating Wi-Fi hotspot on ${IFACE}..."
 nmcli con add type wifi ifname "$IFACE" con-name "G1-Hotspot" \
-  autoconnect yes \
-  connection.autoconnect-priority 100 \
+  autoconnect no \
   ssid "$SSID" \
   802-11-wireless.mode ap \
   802-11-wireless.band bg \
@@ -50,7 +49,7 @@ echo "  Then open in browser:"
 echo "    http://${HOTSPOT_IP}:8080"
 echo "    http://g1robot.local:8080"
 echo ""
-echo "To make this survive reboots, the 'autoconnect yes' is already set."
+echo "The hotspot will not automatically start on reboot."
 echo "To revert back to client mode:"
 echo "  sudo nmcli con delete G1-Hotspot"
 echo "  sudo nmcli device wifi connect 'YourRouter' password 'YourPassword'"
