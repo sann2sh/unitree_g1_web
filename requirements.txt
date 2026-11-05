@@ -7,7 +7,7 @@ fastapi==0.111.1
 uvicorn[standard]==0.30.1
 
 # ── WebSocket support (used by uvicorn[standard] and FastAPI) ──────────────
-websockets==12.0
+websockets>=13.0
 
 # ── Jinja2 templating (for serving index.html via TemplateResponse) ────────
 jinja2==3.1.4

@@ -7,7 +7,6 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
-from starlette.middleware.base import BaseHTTPMiddleware
 
 from core.config import NETWORK_INTERFACE, SERVER_PORT, SSL_CERTFILE, SSL_KEYFILE
 from core.state import robot
@@ -56,8 +55,8 @@ app = FastAPI(title="G1 Web Control Interface", lifespan=lifespan)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    """Adds standard security headers to every response."""
+class SecurityHeadersMiddleware:
+    """Raw ASGI middleware — adds security headers to HTTP responses only."""
 
     _CSP = (
         "default-src 'self'; "
@@ -72,29 +71,55 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         "form-action 'self'"
     )
 
-    async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = self._CSP
-        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        return response
+    _HEADERS = [
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"no-referrer"),
+        (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+    ]
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                headers.extend(self._HEADERS)
+                headers.append((b"content-security-policy", self._CSP.encode()))
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
-class AuthMiddleware(BaseHTTPMiddleware):
+class AuthMiddleware:
+    """Raw ASGI middleware — does not wrap WebSocket connections."""
     _PUBLIC = ("/login", "/auth/", "/static/", "/favicon", "/api/video/trigger", "/api/script/start", "/api/script/command", "/api/script/terminate")
 
-    async def dispatch(self, request: Request, call_next):
-        path = request.url.path
-        if any(path == p or path.startswith(p) for p in self._PUBLIC):
-            return await call_next(request)
-        if request.headers.get("upgrade", "").lower() == "websocket":
-            return await call_next(request)
-        if not is_authenticated(request):
-            login_url = f"/login?next={request.url.path}"
-            return RedirectResponse(login_url, status_code=302)
-        return await call_next(request)
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "websocket":
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "http":
+            path = scope.get("path", "")
+            if any(path == p or path.startswith(p) for p in self._PUBLIC):
+                await self.app(scope, receive, send)
+                return
+            request = Request(scope, receive)
+            if not is_authenticated(request):
+                login_url = f"/login?next={path}"
+                response = RedirectResponse(login_url, status_code=302)
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 app.add_middleware(AuthMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
