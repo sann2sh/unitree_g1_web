@@ -1,5 +1,6 @@
 import logging
 import asyncio
+import os
 import subprocess
 import traceback
 from fastapi import APIRouter, Request, HTTPException
@@ -108,21 +109,53 @@ async def api_estop_reset():
     await broadcast({"type": "estop", "active": False, "message": "E-Stop cleared. Re-arm to continue."})
     return {"ok": True, "estop_active": False, "state": "LOCKED"}
 
+# Cache UID + pactl env once at module load time — immutable for the process lifetime
+_UID = os.getuid()
+_PACTL_ENV = {**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{_UID}", "PULSE_SERVER": f"unix:/run/user/{_UID}/pulse/native"}
+
 @router.post("/api/volume")
 async def api_volume(request: Request):
     """Adjust the volume of the connected JBL Flip 7 speaker."""
     try:
         body = await request.json()
         volume = body.get("volume")
-        if volume is not None:
-            web_volume = max(0, min(100, int(volume)))
-            actual_volume = 60 + int((web_volume / 100.0) * 40.0)
-            cmd = f"pactl set-sink-volume \"$(pactl list sinks short | awk '/Harman_JBL_Flip_7/ {{print $2; exit}}')\" {actual_volume}%"
-            await asyncio.to_thread(subprocess.run, cmd, shell=True, check=True)
-            log.info(f"Adjusted hardware volume to {actual_volume}% (from web slider: {web_volume}%)")
-            return {"ok": True, "volume": web_volume}
-        else:
+        if volume is None:
             raise HTTPException(status_code=400, detail="Missing volume")
+
+        web_volume = max(0, min(100, int(volume)))
+
+        # List sinks — this will throw CalledProcessError if PulseAudio isn't running
+        try:
+            sinks_proc = await asyncio.to_thread(
+                subprocess.run, ["pactl", "list", "sinks", "short"],
+                capture_output=True, text=True, check=True, env=_PACTL_ENV
+            )
+        except subprocess.CalledProcessError:
+            raise HTTPException(status_code=503, detail="Audio system unavailable (PulseAudio not running)")
+
+        # Find the JBL sink by device name (hardware ID, not user label — stable)
+        sink_name = None
+        for line in sinks_proc.stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and "Harman_JBL_Flip_7" in parts[1]:
+                sink_name = parts[1]
+                break
+
+        if not sink_name:
+            log.warning(f"JBL Flip 7 not found in sinks: {sinks_proc.stdout.strip()!r}")
+            raise HTTPException(status_code=404, detail="JBL speaker not connected")
+
+        # Set the volume
+        await asyncio.to_thread(
+            subprocess.run, ["pactl", "set-sink-volume", sink_name, f"{web_volume}%"],
+            check=True, env=_PACTL_ENV
+        )
+
+        log.info(f"Volume set to {web_volume}%")
+        return {"ok": True, "volume": web_volume}
+
+    except HTTPException:
+        raise
     except Exception as e:
         traceback.print_exc()
         log.error(f"Failed to set volume: {e}")

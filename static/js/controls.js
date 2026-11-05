@@ -116,19 +116,20 @@ export function setupControls() {
       elVolumeSlider.addEventListener('change', (e) => {
           fetch('/api/volume', {
               method: 'POST',
-              headers: {
-                  'Content-Type': 'application/json'
-              },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ volume: e.target.value })
-          }).then(r => r.json()).then(data => {
-              if (data.ok) {
-                  logTerminal(`Adjusted volume to ${data.volume}%`, 'ok');
+          })
+          .then(async r => {
+              const data = await r.json();
+              if (r.ok && data.ok) {
+                  logTerminal(`Volume set to ${data.volume}%`, 'ok');
               } else {
-                  logTerminal('Failed to set volume', 'err');
+                  logTerminal(`Volume error: ${data.detail || 'Unknown error'}`, 'err');
               }
-          }).catch(err => {
+          })
+          .catch(err => {
               console.error("Volume set error", err);
-              logTerminal('Failed to set volume', 'err');
+              logTerminal('Volume: network error', 'err');
           });
       });
   }

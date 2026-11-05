@@ -73,17 +73,28 @@ async def start_script():
         return {"error": "Script is already running."}
         
     import sys
-    cwd = "/home/unitree/unitree_sdk2_python/example/g1/low_level"
+    cwd = "/home/unitree/g1/g1_speech"
     cmd = [
         sys.executable, 
         "g1_speech_sync_recorded.py", 
         "robot_audio/new.wav"
     ]
     
+    uid = os.getuid()
+    runtime_dir = f"/run/user/{uid}" if os.path.exists(f"/run/user/{uid}") else "/run/user/1000"
+    pulse_server = f"unix:{runtime_dir}/pulse/native"
+    env = dict(
+        os.environ,
+        PYTHONUNBUFFERED="1",
+        XDG_RUNTIME_DIR=runtime_dir,
+        PULSE_SERVER=pulse_server,
+    )
+    
     try:
         active_script = subprocess.Popen(
             cmd, 
             cwd=cwd, 
+            env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL, 
             text=True
