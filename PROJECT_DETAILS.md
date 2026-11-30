@@ -190,7 +190,7 @@ Configured to start automatically on system boot under the `unitree` user:
 ### 4.2 Network Modes & Wi-Fi Hotspot
 - **mDNS Resolution**: Configured via `avahi-daemon` to broadcast `g1robot.local` on the local LAN.
 - **Standalone Hotspot**:
-  - Profile: `G1-Hotspot` (SSID: `G1-Robot`, Password: `change-me-g1`, IP: `192.168.50.1`).
+  - Profile: `G1-Hotspot` (SSID: `G1-Robot`, Password: configured via `HOTSPOT_PASSWORD`, IP: `192.168.50.1`).
   - Managed via `hotspot.sh` (`sudo bash hotspot.sh start|stop|status`) using NetworkManager (`nmcli`).
   - Defaults to manual start to prevent overriding existing Wi-Fi configurations on boot.
 

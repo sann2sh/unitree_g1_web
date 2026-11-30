@@ -18,9 +18,9 @@ hdr()   { echo -e "\n${CYN}═════════════════�
 # ── Configuration ──────────────────────────────────────────────────────────────
 MDNS_HOSTNAME="g1robot"
 WLAN_IFACE="wlan0"
-HOTSPOT_SSID="G1-Robot"
-HOTSPOT_PASSWORD="change-me-g1"
-HOTSPOT_IP="192.168.50.1"
+HOTSPOT_SSID="${HOTSPOT_SSID:-G1-Robot}"
+HOTSPOT_PASSWORD="${HOTSPOT_PASSWORD:-change-me-g1}"
+HOTSPOT_IP="${HOTSPOT_IP:-192.168.50.1}"
 SERVICE_NAME="g1-web"
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 SERVICE_FILE="${BASE_DIR}/g1-web.service"

@@ -99,7 +99,7 @@ class SecurityHeadersMiddleware:
 
 class AuthMiddleware:
     """Raw ASGI middleware — does not wrap WebSocket connections."""
-    _PUBLIC = ("/login", "/auth/", "/static/", "/favicon", "/api/video/trigger", "/api/script/start", "/api/script/command", "/api/script/terminate")
+    _PUBLIC = ("/login", "/auth/", "/static/", "/favicon", "/api/video/trigger")
 
     def __init__(self, app):
         self.app = app

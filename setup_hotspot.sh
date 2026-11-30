@@ -3,17 +3,17 @@
 # setup_hotspot.sh — Turn the Jetson into a Wi-Fi Access Point
 # =============================================================================
 # After running this, connect your phone/laptop to:
-#   SSID:     G1Robot
-#   Password: change-me-g1
-#   Then open: http://192.168.50.1:8080
+#   SSID:     G1-Robot (or HOTSPOT_SSID)
+#   Password: <HOTSPOT_PASSWORD env var>
+#   Then open: http://192.168.50.1:8443
 #
-# Usage:  sudo bash setup_hotspot.sh
+# Usage:  sudo HOTSPOT_PASSWORD="your-strong-password" bash setup_hotspot.sh
 # =============================================================================
 set -euo pipefail
 
-SSID="G1-Robot"
-PASSWORD="change-me-g1"
-HOTSPOT_IP="192.168.50.1"
+SSID="${HOTSPOT_SSID:-G1-Robot}"
+PASSWORD="${HOTSPOT_PASSWORD:-change-me-g1}"
+HOTSPOT_IP="${HOTSPOT_IP:-192.168.50.1}"
 IFACE="wlan0"
 
 GRN='\033[0;32m'; BLU='\033[1;34m'; NC='\033[0m'
